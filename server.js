@@ -27,7 +27,7 @@ const TYPES = {
 };
 
 const rooms = new Map(); // code → Room
-const sockets = new Map(); // pid → ws
+const sockets = new Map(); // `${code}:${pid}` → ws. Per room: one browser can be in two rooms at once.
 
 function newCode() {
   const letters = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels: no accidental words
@@ -37,8 +37,10 @@ function newCode() {
   }
 }
 
-function send(pid, msg) {
-  const ws = sockets.get(pid);
+const sockKey = (code, pid) => `${code}:${pid}`;
+
+function send(code, pid, msg) {
+  const ws = sockets.get(sockKey(code, pid));
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
 }
 
@@ -92,18 +94,20 @@ wss.on('connection', (ws) => {
       if (m.t !== 'hello' || typeof m.pid !== 'string' || m.pid.length < 8 || m.pid.length > 64) return;
       let r;
       if (m.create) {
-        r = new Room(newCode(), { send, timeScale: SCALE });
+        const code = newCode();
+        r = new Room(code, { send: (p, msg) => send(code, p, msg), timeScale: SCALE });
         rooms.set(r.code, r);
       } else {
         r = rooms.get(String(m.code || '').toUpperCase());
         if (!r) return ws.send(JSON.stringify({ t: 'error', code: 'no-room' }));
       }
-      const prev = sockets.get(m.pid);
-      sockets.set(m.pid, ws);
+      const key = sockKey(r.code, m.pid);
+      const prev = sockets.get(key);
+      sockets.set(key, ws);
       const res = r.join(m.pid, m.name, m.look);
       if (res.error) {
-        if (prev) sockets.set(m.pid, prev);
-        else sockets.delete(m.pid);
+        if (prev) sockets.set(key, prev);
+        else sockets.delete(key);
         return ws.send(JSON.stringify({ t: 'error', code: res.error }));
       }
       if (prev && prev !== ws) prev.close(4000, 'replaced');
@@ -115,8 +119,8 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
-    if (room && sockets.get(pid) === ws) {
-      sockets.delete(pid);
+    if (room && sockets.get(sockKey(room.code, pid)) === ws) {
+      sockets.delete(sockKey(room.code, pid));
       room.disconnect(pid);
     }
   });

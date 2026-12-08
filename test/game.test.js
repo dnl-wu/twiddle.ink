@@ -122,7 +122,7 @@ test('pens: shared colours and widths, bold costs more, only the artist erases, 
   assert.ok(Math.abs(s.artInk - COST[2]) < 0.001, 'a bold line costs more');
   room.handle(art, { t: 'ink', sid: 'x', pts: [0, 10, 1000, 10], c: 'javascript:alert(1)', w: 9 });
   const bad = s.strokes.find((x) => x.key.endsWith('.x'));
-  assert.deepEqual([bad.c, bad.w], ['#f5f0f1', 0], 'bad pens fall back to the default');
+  assert.deepEqual([bad.c, bad.w], ['#f7f3ec', 0], 'bad pens fall back to the default');
   const before = s.artInk;
   room.handle(art, { t: 'ink', sid: 'e', pts: [0, 0, 1000, 1000], e: true });
   assert.equal(s.artInk, before, 'the eraser is free');
@@ -199,7 +199,7 @@ test('pen colours: any hex passes, red included; anything else becomes the defau
   assert.equal(safeColour('#30d158'), '#30d158');
   assert.equal(safeColour('#ff0000'), '#ff0000', 'red is allowed');
   assert.equal(safeColour('#FF3B30'), '#ff3b30', 'hex is lowercased');
-  assert.equal(safeColour('#ff00'), '#f5f0f1');
-  assert.equal(safeColour('red'), '#f5f0f1');
-  assert.equal(safeColour(7), '#f5f0f1');
+  assert.equal(safeColour('#ff00'), '#f7f3ec');
+  assert.equal(safeColour('red'), '#f7f3ec');
+  assert.equal(safeColour(7), '#f7f3ec');
 });

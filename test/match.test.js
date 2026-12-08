@@ -25,3 +25,17 @@ test('short words need an exact read', () => {
   assert.ok(!matches('bat', { w: 'cat', alt: [] }));
   assert.ok(matches('cats', { w: 'cat', alt: [] }));
 });
+
+test('the deck: vague words, the article split off, guesses still match', async () => {
+  const { WORDS } = await import('../words.js');
+  assert.ok(WORDS.length >= 24, 'enough for eight sets of three');
+  assert.equal(new Set(WORDS.map((x) => x.w)).size, WORDS.length, 'no duplicates');
+  for (const x of WORDS) assert.ok(['', 'a', 'an', 'the'].includes(x.art), x.w);
+  const lie = WORDS.find((x) => x.w === 'lie');
+  assert.equal(lie.art, 'a');
+  assert.ok(matches('a lie', lie) && matches('lies', lie) && matches('lying', lie));
+  const love = WORDS.find((x) => x.w === 'love');
+  assert.equal(love.art, '');
+  assert.ok(matches('LOVE', love) && !matches('hate', love));
+  for (const x of WORDS) if (x.art === 'an') assert.match(x.w, /^[aeiou]/, x.w);
+});

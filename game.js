@@ -6,11 +6,11 @@ import { WORDS } from './words.js';
 import { matches } from './match.js';
 import { safeColour } from './public/colour.js';
 
-export const TIMES = { pick: 12, draw: 45, sabotage: 20, guess: 25, reveal: 12 }; // seconds
+export const TIMES = { pick: 12, draw: 45, sabotage: 41, guess: 25, reveal: 12 }; // seconds
 // Ink, in board widths of line. The artist has enough for one clear drawing,
 // not three; the saboteur's ink is about 40% of that.
-export const ART_INK = 7.2;
-export const SAB_INK = 3;
+export const ART_INK = 10;
+export const SAB_INK = 6;
 export const INK = { artist: ART_INK, saboteur: SAB_INK };
 const SPENT = { artist: 'artInk', saboteur: 'sabInk' };
 // Pens shared by both drawers (see public/board.js): any colour but a bright
@@ -437,6 +437,7 @@ export class Room {
       role,
       options: live && this.phase === 'pick' && (role === 'setter' || role === 'saboteur') ? set.options.map((o) => o.w) : null,
       word: knowsWord && set.word ? set.word.w : null,
+      art: knowsWord && set.word ? set.word.art : null, // "a", "the" or nothing, for the reveal's line
       letters: set.word ? set.word.w.length : null,
       strokes,
       sabInk: set.sabInk,

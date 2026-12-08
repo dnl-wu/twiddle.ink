@@ -4,15 +4,34 @@
 // Sabotage lines are only marked when the viewer may know whose is whose: the
 // artist's lines fade back and the sabotage glows red, so a red pen can't pass for it.
 
-export const INK = '#f5f0f1';
+export const INK = '#f7f3ec';
 export const RED = '#ff453a';
 export const BOARD = '#2a2a2e'; // charcoal paper
-// Quick colours, all the standard ones; the wheel gives any other.
-export const PALETTE = ['#f5f0f1', '#98989d', '#0b0b0d', '#ff3b30', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#4c8dff', '#bf5af2', '#ff8fc8', '#a2845e'];
+// The pens: fourteen colours chosen to read on the charcoal board, two rows of seven.
+// Light to dark, then the rainbow, then skin and earth.
+export const PALETTE = [
+  '#f7f3ec', // chalk
+  '#9a9aa2', // grey
+  '#111114', // black
+  '#ff453a', // red
+  '#ff8c2e', // orange
+  '#ffd23f', // yellow
+  '#8bd346', // lime
+  '#2fb56a', // green
+  '#2ec4c4', // teal
+  '#5ab8ff', // sky
+  '#4361ee', // blue
+  '#a66cff', // violet
+  '#ff7eb6', // pink
+  '#e8b48a', // peach
+];
 export const WIDTHS = [0.0085, 0.02, 0.042]; // fine, medium, bold: fractions of the board width
 export const COST = [1, 1.6, 2.6]; // ink per unit of length, by width; the eraser is free
 const ERASER_SCALE = 2.2;
 const MIN_STEP = 3; // skip points closer than this (in 1/1000 board)
+// A light steadying hand: each new point moves this far toward the pointer, which
+// irons out jitter without lag you can feel. The stroke still ends where you lift.
+const STEADY = 0.45;
 
 /** Ink a stroke costs: its length times the pen's cost. */
 export function strokeInk(s) {
@@ -204,20 +223,29 @@ export class Board {
       const stroke = { key, by: this.pen.by, c: tool.c, w: tool.w, e: tool.e, pts: [] };
       this.strokes.push(stroke);
       const cost = tool.e ? 0 : COST[tool.w];
-      this.active = { key, sid, stroke, tool, cost, pending: [], pointerId: e.pointerId, used: 0 };
-      this.add(this.point(e));
+      this.active = { key, sid, stroke, tool, cost, pending: [], pointerId: e.pointerId, used: 0, sm: null, raw: null };
+      this.move(this.point(e));
       this.flushTimer = setInterval(() => this.flush(false), 45);
     });
     c.addEventListener('pointermove', (e) => {
       if (!this.active || e.pointerId !== this.active.pointerId) return;
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      for (const ev of evs.length ? evs : [e]) this.add(this.point(ev));
+      for (const ev of evs.length ? evs : [e]) this.move(this.point(ev));
     });
     const up = (e) => {
       if (this.active && e.pointerId === this.active.pointerId) this.finish();
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
+  }
+
+  /** A pointer position: steadied for the pen, exact for the eraser. */
+  move(raw) {
+    const a = this.active;
+    a.raw = raw;
+    if (a.tool.e || !a.sm) a.sm = raw;
+    else a.sm = [a.sm[0] + (raw[0] - a.sm[0]) * STEADY, a.sm[1] + (raw[1] - a.sm[1]) * STEADY];
+    this.add([Math.round(a.sm[0]), Math.round(a.sm[1])]);
   }
 
   add([x, y]) {
@@ -271,6 +299,17 @@ export class Board {
   }
 
   finish() {
+    // Catch up to where the pen lifted, so smoothing never shortens a line.
+    const a0 = this.active;
+    if (a0?.raw && a0.sm && !a0.tool.e) {
+      const [x, y] = a0.raw;
+      const p = a0.stroke.pts;
+      if (p.length && (p[p.length - 2] !== x || p[p.length - 1] !== y)) {
+        a0.raw = null;
+        this.add([x, y]);
+        if (this.active !== a0) return;
+      }
+    }
     this.flush(true);
     clearInterval(this.flushTimer);
     const a = this.active;

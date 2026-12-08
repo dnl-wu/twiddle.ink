@@ -1,184 +1,163 @@
-// The deck. Every word is a concrete thing a person can draw in 25 seconds
-// and that the world would miss if it were removed.
-// Format: "word|alias|alias". Aliases are accepted as correct guesses.
+// The deck. Every word is abstract on purpose: a feeling, a quality, an idea or
+// a state, never a thing you can point at. There are endless ways to draw each
+// one, and endless ways to twist it. A leading "a", "an" or "the" is how the word
+// is said in a sentence ("Don't you know what a lie looks like?"); it isn't drawn
+// or typed. Format: "word|alias|alias". Aliases are accepted as correct guesses.
 
 const RAW = `
-shark
-whale
-octopus|squid
-jellyfish
-turtle|tortoise
-snail
-spider
-butterfly|moth
-bee|wasp|bumblebee
-owl
-penguin
-flamingo
-duck
-chicken|hen|rooster
-cat|kitten
-dog|puppy
-rabbit|bunny
-mouse|rat
-snake
-frog|toad
-giraffe
-elephant
-lion
-horse|pony
-cow
-pig
-sheep|lamb
-crab
-fish
-dinosaur|trex|t-rex
-sun
-moon|crescent
-star
-cloud
-rainbow
-lightning|thunder|thunderbolt|lightning bolt
-snowman
-volcano
-mountain|mountains
-island
-tree
-flower|daisy|tulip|rose
-mushroom|toadstool
-cactus
-leaf
-apple
-banana
-pineapple
-strawberry
-cherry|cherries
-watermelon
-carrot
-egg
-pizza
-cake|birthday cake
-ice cream|ice cream cone|cone
-cupcake|muffin
-bread|loaf
-cheese
-donut|doughnut
-popcorn
-coffee|mug|cup of coffee
-teapot|kettle
-house|home
-castle
-lighthouse
-church|chapel
-tent
-bridge
-door
-window
-ladder
-chair
-bed
-bathtub|bath|tub
-toilet
-lamp
-candle
-clock
-key
-lock|padlock
-umbrella
-glasses|spectacles|eyeglasses
-hat
-crown
-shoe|sneaker|trainer
-sock
-glove|mitten
-scarf
-dress
-shirt|t-shirt|tshirt
-ring
-necklace
-watch|wristwatch
-backpack|rucksack|bag
-suitcase|luggage
-phone|cellphone|mobile|smartphone|telephone
-television|tv
-camera
-computer|laptop
-book
-pencil|pen
-scissors
-envelope|letter|mail
-balloon
-kite
-guitar
-piano
-drum
-trumpet
-bell
-gift|present
-ticket
-car
-bus
-bicycle|bike
-train
-airplane|plane|aeroplane
-helicopter
-rocket|spaceship
-boat|ship|sailboat
-anchor
-tractor
-skateboard
-wheel
-traffic light|stoplight
-map
-flag
-heart
-hand
-eye
-tooth
-skeleton|skull
-ghost
-robot
-alien
-mermaid
-dragon
-king
-astronaut
-pirate
-witch
-angel
-football|soccer ball|ball
-basketball
-trophy|cup
-medal
-sword
-shield
-bow|bow and arrow|arrow
-hammer
-saw
-shovel|spade
-bucket|pail
-broom
-toothbrush
-comb|hairbrush
-mirror
-fork
-spoon
-knife
-bottle
-light bulb|lightbulb|bulb
-battery
-magnet
-snowflake
-fire|flame|campfire
-bone
-feather
-spiderweb|web|cobweb
-nest
+love|romance|in love
+hate|hatred
+fear|scared|afraid|terror
+anger|angry|rage|fury
+joy|happiness|happy
+sadness|sad|sorrow
+grief|mourning|loss
+surprise|surprised|shock
+boredom|bored|boring
+jealousy|jealous|envy
+loneliness|lonely
+hope|hopeful
+pride|proud
+shame|ashamed
+guilt|guilty
+regret|regrets|sorry
+panic|anxiety|anxious
+calm|calmness|serenity
+confusion|confused
+nostalgia
+excitement|excited
+embarrassment|embarrassed
+awkwardness|awkward
+stress|stressed|pressure
+relief|relieved
+curiosity|curious
+greed|greedy
+kindness|kind
+cruelty|cruel
+patience|patient
+doubt|uncertainty
+trust
+betrayal|betrayed|backstab
+loyalty|loyal
+honesty|honest|truth
+a lie|lies|lying
+a secret|secrets
+a promise|promises
+a rumour|rumor|rumours|gossip
+a grudge|grudges
+a crush|crushes
+a habit|habits
+a mistake|mistakes|error
+an excuse|excuses
+an idea|ideas|thought
+a dream|dreams
+a nightmare|nightmares|bad dream
+a memory|memories
+a wish|wishes
+a coincidence|coincidences
+déjà vu|deja vu
+time
+fate|destiny
+luck|lucky|chance
+chaos|disorder|mess
+order
+balance
+change
+freedom|liberty
+power|control
+danger|risk
+peace
+justice|fairness
+corruption
+success|winning
+failure|losing
+ambition|ambitious
+temptation|tempted
+addiction|addicted
+silence|quiet
+noise|loud
+speed|fast
+distance|far
+growth|growing
+decay|rot|rotting
+beauty|beautiful
+ugliness|ugly
+youth|young
+old age|ageing|aging|elderly
+childhood
+adulthood|growing up
+life|being alive
+death|dying
+birth|being born
+the past|past
+the future|future
+the present|present|now
+eternity|forever
+infinity|infinite
+nothing|nothingness|emptiness
+everything
+reality|real life
+imagination|imagine
+logic|reason
+instinct|gut feeling
+intuition
+genius|clever|intelligence
+stupidity|stupid
+knowledge|wisdom
+ignorance
+mystery|unknown
+magic
+energy
+gravity
+heat|warmth
+cold|coldness
+darkness|dark
+light|brightness
+weather
+home|homesick
+belonging
+friendship|friends
+rivalry|rivals|competition
+teamwork|team
+leadership|leader
+fame|famous
+privacy|private
+attention
+respect
+popularity|popular
+peer pressure
+procrastination|procrastinating
+motivation|motivated
+inspiration|inspired
+laziness|lazy
+effort|hard work
+comfort|cosy|cozy
+luxury
+poverty|poor
+wealth|rich|money
+debt
+progress
+tradition
+fashion|style
+taste
+manners|politeness|polite
+rudeness|rude
+gratitude|thankful|grateful
+forgiveness|forgive
+revenge|vengeance
+sacrifice
+courage|bravery|brave
+cowardice|coward
+confidence|confident
+insecurity|insecure
+vanity|vain
+humility|humble
 `;
 
 export const WORDS = RAW.trim()
   .split('\n')
   .map((line) => {
-    const [w, ...alt] = line.split('|').map((s) => s.trim()).filter(Boolean);
-    return { w, alt };
+    const [first, ...alt] = line.split('|').map((s) => s.trim()).filter(Boolean);
+    const [, art = '', w] = first.match(/^(?:(a|an|the) )?(.+)$/);
+    return { w, art, alt };
   });

@@ -1,5 +1,4 @@
 import { Board, drawStrokes, strokeInk, BOARD, PALETTE } from './board.js';
-import { ColourWheel } from './wheel.js';
 import { avatar, appIcon, bang, logo, wordmark, COLORS, EYES, MOUTHS, LOOKS, decodeLook, encodeLook } from './avatar.js';
 import { sfx, isMuted, setMuted } from './sfx.js';
 import { shareCard } from './card.js';
@@ -22,23 +21,27 @@ const store = {
   },
 };
 
-function tabPid() {
-  // One id per tab, so four tabs in one browser are four players.
-  try {
-    let pid = sessionStorage.getItem('sab.pid');
-    if (!pid) {
-      pid = crypto.randomUUID();
-      sessionStorage.setItem('sab.pid', pid);
-    }
-    return pid;
-  } catch {
-    return crypto.randomUUID();
+// One player per browser, so opening the room link again (a new tab, a reopened
+// tab, a restart) takes your seat back instead of making a stranger. The newest
+// tab plays; older ones step aside. To test four players in one browser, add
+// ?player=2 (3, 4) to the link: each number is its own player.
+const SEAT_N = (new URLSearchParams(location.search).get('player') || '').replace(/[^0-9]/g, '').slice(0, 2);
+const SEAT = SEAT_N ? `.${SEAT_N}` : ''; // suffix for this seat's saved id, name and face
+
+function browserPid() {
+  const k = `sab.pid${SEAT}`;
+  let pid = store.get(k);
+  if (!pid || pid.length < 8) {
+    pid = crypto.randomUUID();
+    store.set(k, pid);
   }
+  return pid;
 }
 
-const PID = tabPid();
-let myName = store.get('sab.name', '');
-let myLook = Number(store.get('sab.look', String(Math.floor(Math.random() * LOOKS))));
+const PID = browserPid();
+const QS = SEAT_N ? `?player=${SEAT_N}` : '';
+let myName = store.get(`sab.name${SEAT}`, '');
+let myLook = Number(store.get(`sab.look${SEAT}`, String(Math.floor(Math.random() * LOOKS))));
 if (!Number.isInteger(myLook)) myLook = 0;
 
 // ---------- state ----------
@@ -61,13 +64,8 @@ let faceEdit = false;
 let toastTimer = null;
 let retry = 0;
 let lastPhaseKey = null;
+let elsewhere = false; // this player is now playing in another tab
 let tool = { c: PALETTE[0], w: 0, e: false }; // the pen in my hand: colour, width, eraser
-let wheelOpen = false;
-const wheel = new ColourWheel((c) => {
-  tool.c = c;
-  tool.e = false;
-  syncToolbar();
-});
 let clearArmed = 0;
 
 const ROLES = {
@@ -83,7 +81,8 @@ const REACTIONS = ['😂', '😱', '🔥', '👏', '💀', '🤔'];
 
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  // The code in the URL lets the host route straight to the room (Cloudflare needs it; Node ignores it).
+  ws = new WebSocket(`${proto}://${location.host}/ws${roomCode ? `?code=${roomCode}` : ''}`);
   ws.onopen = () => {
     retry = 0;
     const hello = { t: 'hello', pid: PID, name: myName, look: myLook };
@@ -94,7 +93,12 @@ function connect() {
   };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = (e) => {
-    if (e.code === 4000) return; // replaced by a newer tab of ours
+    if (e.code === 4000) {
+      // A newer tab of ours took the seat. Say so, rather than freeze.
+      elsewhere = true;
+      document.body.classList.remove('offline');
+      return render();
+    }
     if (!roomCode && !wantCreate) return;
     document.body.classList.add('offline');
     setTimeout(connect, Math.min(4000, 400 * 2 ** retry++));
@@ -111,7 +115,7 @@ function onMessage(m) {
       offset = m.now - Date.now();
       if (!roomCode || roomCode !== m.code) {
         roomCode = m.code;
-        history.replaceState(null, '', `/r/${m.code}`);
+        history.replaceState(null, '', `/r/${m.code}${QS}`);
       }
       wantCreate = false;
       S = m;
@@ -136,7 +140,7 @@ function onMessage(m) {
     case 'error':
       roomCode = null;
       wantCreate = false;
-      history.replaceState(null, '', '/');
+      history.replaceState(null, '', `/${QS}`);
       ws?.close();
       S = null;
       render();
@@ -214,7 +218,6 @@ function setupPen() {
   const key = r ? `${boardKey}.${S.phase}` : null;
   if (key === penKey) return;
   penKey = key;
-  wheelOpen = false;
   if (!r) return board.setPen(null);
   tool.e = false;
   board.el.classList.remove('erasing');
@@ -241,6 +244,10 @@ function setupPen() {
 
 function render() {
   const focused = document.activeElement?.id;
+  if (elsewhere) {
+    app.innerHTML = elsewhereView();
+    return;
+  }
   if (!S) app.innerHTML = homeView();
   else if (S.phase === 'lobby') app.innerHTML = lobbyView();
   else if (S.phase === 'end') app.innerHTML = endView();
@@ -253,7 +260,6 @@ function render() {
     slot.replaceWith(board.el);
     board.resize();
   }
-  document.getElementById('wheel-slot')?.replaceWith(wheel.el);
   drawThumbs();
   const g = document.getElementById('guess');
   if (g) {
@@ -315,34 +321,88 @@ function notif(title, text, sticker, cls = '') {
   </div>`;
 }
 
+// The home page as a comic page: a title panel, three panels that tell the game
+// (a heart for "love", the saboteur makes it an apple, the partner says "an apple?"),
+// then the panels you play from.
+const HEART = 'M100 142C52 112 30 80 38 58c7-19 30-24 46-12 8 6 13 14 16 22 3-8 8-16 16-22 16-12 39-7 46 12 8 22-14 54-62 84z';
+const STEM = 'M100 68c0-16 4-30 13-42';
+const LEAF = 'M106 44c10-16 34-22 52-12-10 16-34 22-52 12z';
+const doodle = (twist, all = false) => `<svg class="doodle" viewBox="0 0 200 160" aria-hidden="true">
+  <path d="${HEART}" class="ink-line"/>
+  ${twist ? `<path d="${STEM}" class="${all ? 'ink-line' : 'sab-line'}"/><path d="${LEAF}" class="${all ? 'ink-line' : 'sab-line'}"/>` : ''}
+</svg>`;
+
+function elsewhereView() {
+  return `${topbar()}
+  <main class="comic"><section class="page elsewhere">
+    <div class="panel p-title">
+      ${speedLines('title-lines')}
+      <p class="cap">Room ${esc(roomCode || '')}</p>
+      <h2 class="title">You’re in another tab.</h2>
+      <p class="tagline">Same seat, same player. Only one tab can hold it.</p>
+      <div class="row">
+        <button class="btn primary big" data-action="play-here">Play here instead</button>
+        <button class="btn link" data-action="home">Home</button>
+      </div>
+    </div>
+  </section></main>`;
+}
+
 function homeView() {
   const joining = !!roomCode;
-  const date = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
-  const body = `
-    ${speedLines('hero-lines')}${splatter(4, 'hero-splat')}
-    <h1 class="title">${wordmark()}</h1>
-    <p class="subtitle">A drawing game for two pairs.</p>
-    ${steps(['Draw the word.', 'They *twist* it.', 'Your partner names it.'])}
-    <div class="profile">
-      <button class="avatar-btn" data-action="look" title="Change your face" aria-label="Change your face">${avatar(myLook, 48)}</button>
-      <input id="name" class="field" placeholder="Your name" maxlength="14" value="${esc(myName)}" autocomplete="nickname">
-    </div>
-    ${
-      joining
-        ? `<button class="btn primary big" data-action="join">Join room ${esc(roomCode)}</button>
-           <button class="btn link" data-action="home">Start a new room instead</button>`
-        : `<button class="btn primary big" data-action="create">Create a room</button>
-           <form class="join-row" data-form="join">
-             <input id="code" class="field code-field" placeholder="Room code" maxlength="4" autocomplete="off" autocapitalize="characters">
-             <button class="btn">Join</button>
-           </form>`
-    }
-    <button class="btn link" data-action="howto">How to play</button>`;
+  const cap = (t, cls = '') => `<p class="cap ${cls}">${edgeLine(t)}</p>`;
+  const play = joining
+    ? `${cap('You’re invited')}
+       <p class="invite-code">Room <b>${esc(roomCode)}</b></p>
+       <button class="btn primary big" data-action="join">Join room ${esc(roomCode)}</button>
+       <button class="btn link" data-action="home">Start a new room instead</button>`
+    : `${cap('Play')}
+       <button class="btn primary big" data-action="create">Create a room</button>
+       <p class="or">or join a friend’s</p>
+       <form class="join-row" data-form="join">
+         <input id="code" class="field code-field" placeholder="Room code" maxlength="4" autocomplete="off" autocapitalize="characters">
+         <button class="btn">Join</button>
+       </form>`;
   return `${topbar()}
-  <main class="splash">
-    ${win('twiddle.ink', body, { cls: 'hero' })}
-    ${notif('Rule 4', 'Once they draw on it, nothing can be erased.', 'NEW!')}
-    <p class="edition">${date} · Hosted by Plue · Preview</p>
+  <main class="comic">
+    <section class="page">
+      <div class="panel p-title">
+        ${speedLines('title-lines')}${splatter(4, 'title-splat')}
+        ${cap('Hosted by Plue')}${cap('Preview', 'right')}
+        <h1 class="title">${wordmark()}</h1>
+        <p class="tagline">A drawing game for two pairs.</p>
+      </div>
+      <div class="panel p-step">
+        ${cap('1. <span class="l">Draw the word.</span><span class="s">Draw.</span>')}
+        ${doodle(false)}
+        <p class="word-tag">The word: <b>love</b></p>
+      </div>
+      <div class="panel p-step">
+        ${cap('2. <span class="l">They *twist* it.</span><span class="s">*Twist.*</span>')}
+        ${doodle(true)}
+        <p class="word-tag sab">+ a stem, + a leaf</p>
+      </div>
+      <div class="panel p-step">
+        ${cap('3. <span class="l">Your partner guesses it.</span><span class="s">Guess.</span>')}
+        ${doodle(true, true)}
+        <p class="bubble-say">An apple?</p>
+        <p class="word-tag gore">It was love.</p>
+      </div>
+      <div class="panel p-you">
+        ${cap('Who’s playing?')}
+        <div class="profile">
+          <button class="avatar-btn" data-action="look" title="Change your face" aria-label="Change your face">${avatar(myLook, 64)}</button>
+          <input id="name" class="field" placeholder="Your name" maxlength="14" value="${esc(myName)}" autocomplete="nickname">
+        </div>
+        <p class="hint">Tap your face to change it.</p>
+      </div>
+      <div class="panel p-play">${play}</div>
+      <div class="panel p-rule">
+        <span class="sticker">NEW!</span>
+        <p>${edgeLine('Rule 4: once they draw on it, *nothing can be erased.*')}</p>
+        <button class="btn link" data-action="howto">How to play</button>
+      </div>
+    </section>
   </main>`;
 }
 
@@ -404,7 +464,7 @@ function rolesList() {
   return steps([
     'The <b class="r-setter">Setter</b> picks one of three words.',
     'The <b class="r-artist">Artist</b> draws it in 45 seconds, on limited ink.',
-    'The <b class="r-saboteur">Saboteur</b> adds to it: 20 seconds, a little ink.',
+    'The <b class="r-saboteur">Saboteur</b> adds to it: 41 seconds, a little ink.',
     'The <b class="r-guesser">Guesser</b> never saw the original. One guess.',
   ]);
 }
@@ -458,7 +518,7 @@ function revealNotif() {
   return `<div class="reveal-pop">${
     set.correct
       ? notif('It holds', `${w} stays in the world. +${S.winPoints} to ${TEAM[set.def]}.`, 'HELD!', 'held')
-      : notif('Not it', looksLike(set.word, false), 'NOPE!', 'lost')
+      : notif('Not it', looksLike(set.word, set.art, false), 'NOPE!', 'lost')
   }</div>`;
 }
 
@@ -518,7 +578,7 @@ function headline() {
       break;
     case 'reveal':
       return `<div class="headline reveal">
-        <span class="eyebrow ${set.correct ? '' : 'taunt'}">${set.correct ? 'It holds' : looksLike(set.word)}</span>
+        <span class="eyebrow ${set.correct ? '' : 'taunt'}">${set.correct ? 'It holds' : looksLike(set.word, set.art)}</span>
         <div class="tiles-wrap">${set.correct ? '' : splatter(set.n * 31 + 7, 'behind')}${tiles(set.word, set.correct ? 'held' : 'lost')}</div>
         <p class="sub">${n('guesser')} said <b>${set.guess ? `“${esc(set.guess)}”` : 'nothing'}</b></p>
       </div>`;
@@ -530,15 +590,11 @@ function headline() {
   </div>`;
 }
 
-// The taunt for a missed word: "Don't you know what a bone looks like?"
-const NO_ARTICLE = new Set(['ice cream', 'bread', 'cheese', 'popcorn', 'coffee', 'fire', 'lightning']);
-const PLURAL = new Set(['glasses', 'scissors']);
-const THE = new Set(['sun', 'moon']);
-function looksLike(word, mark = true) {
-  const w = word.toLowerCase();
-  const art = PLURAL.has(w) || NO_ARTICLE.has(w) ? '' : THE.has(w) ? 'the ' : /^[aeiou]/.test(w) ? 'an ' : 'a ';
-  const shown = mark ? `<em>${esc(w)}</em>` : esc(w);
-  return `Don’t you know what ${art}${shown} ${PLURAL.has(w) ? 'look' : 'looks'} like?`;
+// The taunt for a missed word: "Don't you know what a party looks like?"
+// The deck says which words take "a", "an" or "the" (words.js).
+function looksLike(word, art, mark = true) {
+  const shown = mark ? `<em>${esc(word)}</em>` : esc(word);
+  return `Don’t you know what ${art ? `${art} ` : ''}${shown} looks like?`;
 }
 
 function timerBox() {
@@ -596,7 +652,7 @@ const INK_STATUS = {
 };
 
 const WIDTH_NAMES = ['Fine', 'Medium', 'Bold'];
-const COLOUR_NAMES = ['White', 'Grey', 'Black', 'Red', 'Orange', 'Yellow', 'Green', 'Sky', 'Blue', 'Purple', 'Pink', 'Brown'];
+const COLOUR_NAMES = ['Chalk', 'Grey', 'Black', 'Red', 'Orange', 'Yellow', 'Lime', 'Green', 'Teal', 'Sky', 'Blue', 'Violet', 'Pink', 'Peach'];
 
 /** The drawer's dock, beside the board: ink, colours, brushes, fixes, lock in. */
 function dock() {
@@ -617,8 +673,7 @@ function toolbar(artist) {
       <h3>Colour</h3>
       <div class="swatches">${PALETTE.map(
         (col, i) => `<button class="swatch" style="--sw:${col}" data-action="colour" data-c="${col}" title="${COLOUR_NAMES[i]}" aria-label="${COLOUR_NAMES[i]}"></button>`,
-      ).join('')}<button class="swatch wheel-btn" data-action="wheel" title="Any colour" aria-label="Colour wheel" aria-expanded="${wheelOpen}"></button></div>
-      ${wheelOpen ? '<div id="wheel-slot"></div>' : ''}
+      ).join('')}</div>
     </section>
     <div class="tool-pair">
       <section class="tool-sec"><h3>Brush</h3><div class="brushes">${WIDTH_NAMES.map(brush).join('')}</div></section>
@@ -642,12 +697,7 @@ function syncToolbar() {
   board.el.classList.toggle('erasing', tool.e);
   if (!bar) return;
   bar.style.setProperty('--pen', tool.c);
-  const preset = PALETTE.includes(tool.c);
   bar.querySelectorAll('.swatch[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === tool.c && !tool.e));
-  const wb = bar.querySelector('.wheel-btn');
-  wb?.classList.toggle('on', !preset && !tool.e);
-  wb?.classList.toggle('open', wheelOpen);
-  wb?.style.setProperty('--sw', preset ? 'transparent' : tool.c);
   bar.querySelectorAll('.brush').forEach((b) => b.classList.toggle('on', Number(b.dataset.w) === tool.w));
   bar.querySelector('[data-action=eraser]')?.classList.toggle('on', tool.e);
   bar.querySelector('[data-action=clear]')?.classList.toggle('armed', Date.now() < clearArmed);
@@ -737,7 +787,7 @@ function endView() {
 
 function setLook(look) {
   myLook = look;
-  store.set('sab.look', String(myLook));
+  store.set(`sab.look${SEAT}`, String(myLook));
   if (S) send({ t: 'profile', look: myLook });
   render();
 }
@@ -777,7 +827,7 @@ function howtoView() {
         ${steps([
           'The <b class="r-setter">Setter</b> picks one of three words for the other pair.',
           'The <b class="r-artist">Artist</b> draws it in 45 seconds, with ink for one good drawing. Their partner looks away.',
-          'The <b class="r-saboteur">Saboteur</b> adds lines for 20 seconds, until their ink runs out. Same pens, same colours. No eraser.',
+          'The <b class="r-saboteur">Saboteur</b> adds lines for 41 seconds, until their ink runs out. Same pens, same colours. No eraser.',
           'The <b class="r-guesser">Guesser</b> sees the finished board and gets one guess.',
         ])}
         <p>Right, and the artist's pair scores ${S?.winPoints ?? 3} points. Wrong, and nobody scores. Plue will ask if you even know what it looks like.</p>
@@ -1034,8 +1084,14 @@ document.addEventListener('click', (e) => {
       connect();
       break;
     case 'home':
-      if (S && !confirm('Leave this room?')) return;
-      location.href = '/';
+      if (S && !elsewhere && !confirm('Leave this room?')) return;
+      location.href = `/${QS}`;
+      break;
+    case 'play-here':
+      elsewhere = false;
+      retry = 0;
+      connect();
+      render();
       break;
     case 'look':
       faceEdit = true;
@@ -1070,12 +1126,6 @@ document.addEventListener('click', (e) => {
       tool.c = a.dataset.c;
       tool.e = false;
       syncToolbar();
-      break;
-    case 'wheel':
-      wheelOpen = !wheelOpen;
-      if (wheelOpen) wheel.set(tool.c);
-      if (wheelOpen && tool.e) tool.e = false;
-      render();
       break;
     case 'width':
       tool.w = Number(a.dataset.w);
@@ -1168,8 +1218,8 @@ document.addEventListener('keydown', (e) => {
     else return;
     syncToolbar();
   }
-  if (e.key === 'Escape' && (howto || faceEdit || wheelOpen)) {
-    howto = faceEdit = wheelOpen = false;
+  if (e.key === 'Escape' && (howto || faceEdit)) {
+    howto = faceEdit = false;
     render();
   }
 });
@@ -1207,7 +1257,7 @@ function saveName() {
     return false;
   }
   myName = v.slice(0, 14);
-  store.set('sab.name', myName);
+  store.set(`sab.name${SEAT}`, myName);
   return true;
 }
 
@@ -1284,4 +1334,9 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 // ---------- boot ----------
 
 render();
+// A heartbeat, so idle connections aren't dropped along the way.
+setInterval(() => {
+  if (ws && ws.readyState === 1) ws.send('{"t":"ping"}');
+}, 30000);
+
 if (roomCode && myName) connect(); // returning to a room link with a name: rejoin straight away
