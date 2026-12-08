@@ -17,8 +17,9 @@ There are four sets, so everyone plays every role once. A tie goes to extra sets
 
 ```sh
 npm install
-npm start            # http://localhost:3000
+npm start            # builds the CSS, then http://localhost:3000
 npm run dev          # restarts on change
+npm run build:watch  # rebuilds the CSS as you edit styles/ or public/*.js
 npm test             # rules, visibility, ink, scoring, guess matching
 ```
 
@@ -39,6 +40,8 @@ npm run deploy         # → https://twiddle-ink.<your-subdomain>.workers.dev
 npm run cf:dev         # the Cloudflare version locally, on http://localhost:8787
 ```
 
+`npm run deploy` and `cf:dev` build the CSS first (`[build]` in `wrangler.toml`).
+
 Deploying drops any games in progress, because rooms live in memory. A room closes itself 10 minutes after everyone has left, or after 30 minutes with no messages, so a forgotten tab doesn't keep it running.
 
 **Elsewhere.** `server.js` is the same game as one plain Node process (`npm start`), for any host that keeps WebSockets open, such as Render or Fly.io. A static host won't work. `/healthz` reports how many rooms are open.
@@ -54,15 +57,22 @@ Deploying drops any games in progress, because rooms live in memory. A room clos
   - It handles reconnects: each browser keeps a secret player id in localStorage, so opening the room link again (a new tab, a reopened tab) takes back the same seat. The newest tab plays; the older one shows "You're in another tab" with a button to play there instead.
 - **`match.js`**: guess matching. It drops filler words ("my guess is"), handles plurals and aliases, and allows one typo on words of five letters or more.
 - **`words.js`**: about 150 abstract words (feelings, qualities, ideas and states: trust, a lie, nostalgia, the future) that can be drawn, and twisted, many ways.
-- **`public/`**: the client, with no build step.
-  - `app.js`: the views.
+- **`styles/`**: the CSS source, built by Tailwind v4 into `public/styles.css` (`npm run build`; the output isn't committed).
+  - `app.css`: the entry: the theme (colours, fonts) and the layer order.
+  - `legacy.css`: the hand-written styles from before Tailwind, in a layer below the utilities, so a Tailwind class always wins. Screens move to Tailwind one at a time; the home page has.
+  - `set.css`: the home page's set pieces too fiddly for utilities (the TV, paper, tiles, the LED sign), and the `phone`, `short` and `tiny` screen variants.
+- **`public/`**: the client. Plain ES modules; the only build step is the CSS.
+  - `app.js`: the views. The home page is written in Tailwind classes.
   - `board.js`: the canvas, the 14-colour palette, the pen (with light smoothing) and the reveal replay.
   - `colour.js`: the colour check shared with the server. Any colour is allowed, red included: the reveal fades the artist's lines and makes the sabotage glow red, so a red pen can't pass for sabotage.
   - `card.js`: the share image.
+  - `fx.js`: blood splatter, drips, speed lines and the LED dot-matrix sign (`ledText`).
   - `avatar.js`: player faces (8 colours × 8 eyes × 8 mouths), the twiddle.ink logo, Plue's pixel TV and the "!" icon.
   - `sfx.js`: WebAudio sounds.
 
 ## Look
+
+The home page is the show's set, in the show's colours (black, bone, blood). The title is an LED dot-matrix sign, TWIDDLE in white and .INK in red, "WITH PLUE" under it, with blood running off it. Below it: a contestant's index card (face and name) tucked against a CRT TV, where you create or join (four letter tiles for the code). Then three taped cue cards tell the game, and a sticky note with a winking smiley gives Rule 4. It fits one screen, down to a 375×667 phone.
 
 The brand is twiddle.ink: a black T with legs and white spiral eyes, with no background, on a white menu bar (`logo()` in `avatar.js`), and the wordmark in the system font. The favicon (`icon.svg`) keeps a paper tile so it shows in dark tab bars.
 

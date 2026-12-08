@@ -1,0 +1,197 @@
+/* The home page is the show's set, in the show's colours (black, bone, blood):
+   a dark stage with halftone and splatter, the title in bone-white script with
+   blood running off it, a contestant's index card tucked against the TV you
+   start the game on, and cue cards and a sticky note laid down below, each at
+   its own angle. Layout and type are Tailwind classes in app.js; this file
+   holds the pieces too fiddly for utilities. */
+
+/* Phone, short laptop, and short phone screens. */
+@custom-variant phone (@media (max-width: 720px));
+@custom-variant short (@media (min-width: 721px) and (max-height: 800px));
+@custom-variant tiny (@media (max-width: 720px) and (max-height: 720px));
+
+@layer components {
+  /* No browser margins inside the set: spacing is all Tailwind. */
+  .home :where(p, h1, h2, figure) { margin: 0; }
+
+  /* ---------- the stage ---------- */
+  .set-stage {
+    position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none;
+    background:
+      radial-gradient(ellipse 45% 28% at 50% 14%, rgba(227, 48, 42, 0.16), transparent 70%),
+      radial-gradient(ellipse 70% 55% at 50% 45%, rgba(255, 255, 255, 0.05), transparent 70%),
+      repeating-conic-gradient(from -90deg at 50% -25%, #131315 0deg 3deg, #0d0d0f 3deg 6deg);
+  }
+  .set-stage::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.6) 1.1px, transparent 1.8px) 0 0 / 6px 6px;
+    mask: radial-gradient(ellipse 75% 65% at 50% 38%, transparent 25%, #000 90%);
+  }
+  .set-stage::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, transparent 38%, rgba(0, 0, 0, 0.9) 100%); }
+  .stage-splat { position: absolute; z-index: 1; width: 240px; opacity: 0.55; }
+  .stage-splat.s1 { left: -70px; bottom: 6%; rotate: 20deg; }
+  .stage-splat.s2 { right: -60px; top: 18%; width: 200px; rotate: -40deg; }
+  /* Lights that can't be trusted: mostly on, then a stutter. */
+  @keyframes flicker { 0%, 100% { opacity: 1; } 41% { opacity: 1; } 42% { opacity: 0.25; } 44% { opacity: 1; } 76% { opacity: 1; } 77% { opacity: 0.45; } 79% { opacity: 1; } }
+
+  /* ---------- the title ---------- */
+  .bone-text {
+    position: relative; z-index: 1;
+    background: linear-gradient(180deg, #ffffff 0%, #f2ede4 55%, #c9c0b0 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 #000) drop-shadow(0 0 22px rgba(227, 48, 42, 0.45));
+  }
+  /* The LED sign: bone-white lights, red for the twist, a black outline, a glow.
+     On first load the letters switch on one by one; one letter never quite holds. */
+  .led { display: block; width: 100%; height: auto; overflow: visible; }
+  .led-back circle { fill: #000; }
+  .led-dead circle { fill: #2b2527; }
+  .led-ch circle { fill: #f6f2ea; }
+  .led-ch.red circle { fill: #ff3b30; }
+  /* `backwards` only holds a letter dark until its turn, then lets go. */
+  .home[data-intro] .led-ch { animation: led-on 0.06s linear backwards; animation-delay: calc(0.15s + var(--i) * 0.07s); }
+  .home[data-intro] .led-byline .led-ch { animation-delay: calc(1s + var(--i) * 0.06s); }
+  .led-ch.flick circle { animation: flicker 3.7s steps(40) infinite; }
+  @keyframes led-on { from { opacity: 0; } }
+
+  /* Blood running off the bottom of the word. */
+  .title-drips { position: absolute; left: 3%; width: 94%; bottom: 6px; height: 46px; translate: 0 100%; pointer-events: none; opacity: 0.95; }
+  .home[data-intro] .title-drips { transform-origin: top; animation: drip 2.6s cubic-bezier(0.3, 0, 0.2, 1) 0.5s both; }
+  @keyframes drip { from { transform: scaleY(0.06); } }
+
+  /* The host's name, scribbled out. */
+  .scribble { position: relative; display: inline-block; }
+  .scribble svg { position: absolute; inset: -10% -18% -5% -12%; width: 130%; height: 115%; overflow: visible; }
+  .scribble path { fill: none; stroke: var(--color-gore); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- the contestant's index card ---------- */
+  .index-card {
+    position: relative; border-radius: 5px; overflow: hidden;
+    background:
+      linear-gradient(transparent 0 50px, rgba(227, 48, 42, 0.65) 50px 52px, transparent 52px),
+      repeating-linear-gradient(transparent 0 29px, rgba(0, 0, 0, 0.1) 29px 30px) 0 52px / 100% calc(100% - 52px) no-repeat,
+      radial-gradient(ellipse at 20% 90%, rgba(120, 90, 50, 0.16), transparent 60%),
+      linear-gradient(170deg, #f6f2ea, #ded6c6);
+    box-shadow: 0 1px 0 #fff inset, 0 24px 50px rgba(0, 0, 0, 0.75), 0 2px 4px rgba(0, 0, 0, 0.4);
+  }
+  .tape {
+    position: absolute; top: -4px; left: 50%; width: 112px; height: 24px; translate: -50% 0; rotate: 3deg; z-index: 1;
+    background: rgba(220, 216, 206, 0.6); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    clip-path: polygon(2% 0, 98% 4%, 100% 30%, 97% 62%, 100% 100%, 3% 96%, 0 70%, 2% 38%);
+  }
+  .tape.small { top: -9px; width: 64px; height: 18px; rotate: -4deg; }
+  .cue:nth-child(2) .tape.small { rotate: 5deg; left: 38%; }
+  .card-blood { position: absolute; right: -54px; bottom: -64px; width: 190px; opacity: 0.85; mix-blend-mode: multiply; pointer-events: none; }
+  .index-card .avatar-btn::after { box-shadow: 0 0 0 2px #f2ede4; }
+  @variant phone { .index-card .mask { --s: 58px !important; } .card-blood { width: 130px; right: -40px; bottom: -50px; } }
+  @variant tiny { .index-card .mask { --s: 46px !important; } }
+
+  /* ---------- the TV ---------- */
+  .tv {
+    position: relative; border-radius: 30px; padding: 16px;
+    background: linear-gradient(165deg, #2c2c31, #151518 55%, #0b0b0d);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -8px 16px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.9), 0 30px 60px rgba(0, 0, 0, 0.75);
+  }
+  .tv-screen {
+    position: relative; overflow: hidden; isolation: isolate; border-radius: 26px / 34px;
+    background: radial-gradient(ellipse at 50% 42%, #2e1416 0%, #150a0b 52%, #060404 100%);
+    box-shadow: inset 0 0 0 3px #000, inset 0 0 50px rgba(0, 0, 0, 0.85), 0 0 0 7px #0c0c0e, 0 0 0 9px #3a3a40;
+  }
+  .tv-screen::before { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px); }
+  .tv-screen::after {
+    content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+    background:
+      radial-gradient(ellipse 55% 35% at 80% 6%, rgba(255, 255, 255, 0.12), transparent 70%),
+      linear-gradient(118deg, transparent 64%, rgba(255, 255, 255, 0.045) 64.5% 73%, transparent 73.5%);
+  }
+  .tv-burst {
+    position: absolute; inset: -40%; z-index: 0;
+    background: repeating-conic-gradient(rgba(227, 48, 42, 0.14) 0 6deg, transparent 6deg 12deg);
+    mask: radial-gradient(circle, #000 0 14%, transparent 50%);
+    animation: spin 80s linear infinite;
+  }
+  @keyframes spin { to { rotate: 360deg; } }
+  .onair { position: absolute; z-index: 3; top: 14px; left: 18px; display: flex; align-items: center; gap: 6px; font-family: var(--font-edge); font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #ff6b5e; text-shadow: 0 0 8px rgba(255, 60, 40, 0.8); }
+  .onair::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff4b3a; box-shadow: 0 0 8px #ff3a28; animation: flicker 2.6s linear infinite; }
+  .knob { position: relative; width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #b4b4bc, #4a4a52 55%, #141416); box-shadow: 0 3px 0 #000, inset 0 -2px 4px rgba(0, 0, 0, 0.5); }
+  .knob::after { content: ''; position: absolute; left: 50%; top: 4px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: var(--color-gore); rotate: var(--r, 30deg); transform-origin: 50% 15px; }
+  .grille { border-radius: 8px; background: repeating-linear-gradient(0deg, #050506 0 3px, #26262b 3px 6px); box-shadow: inset 0 0 0 2px #000; }
+  .home[data-intro] .tv-on { animation: crt-on 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both; }
+  @keyframes crt-on {
+    0% { transform: scale(0.6, 0.01); filter: brightness(4); opacity: 0.2; }
+    45% { transform: scale(1, 0.01); filter: brightness(3); opacity: 1; }
+    100% { transform: none; filter: none; }
+  }
+
+  /* Buttons in the show's style: chunky, outlined, pressed down when tapped. */
+  .btn-show {
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    font-family: var(--font-chunky); text-transform: uppercase; letter-spacing: 0.02em; color: #fff;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+    background: linear-gradient(180deg, #ff6457, #e3302a 55%, #b0181a);
+    border: 0; border-radius: 14px;
+    box-shadow: 0 3px 0 #6e0d10, 0 12px 26px rgba(0, 0, 0, 0.55), 0 0 30px rgba(227, 48, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: transform 0.12s, box-shadow 0.12s, filter 0.12s;
+  }
+  .btn-show:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-show:active { transform: translateY(2px); box-shadow: 0 1px 0 #6e0d10, 0 4px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+  .btn-show:focus-visible { outline: 3px solid var(--color-bone); outline-offset: 3px; }
+  .btn-show.dark { color: var(--color-bone); text-shadow: none; background: linear-gradient(180deg, #2a2a2f, #151518); box-shadow: 0 3px 0 #000, 0 10px 22px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+
+  /* The room code: four letter tiles, with one real input laid over them. */
+  .code-boxes { position: relative; flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; cursor: text; }
+  .code-boxes input {
+    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; margin: 0;
+    border: 0; outline: none; background: transparent; color: transparent; caret-color: transparent;
+    font-size: 16px; letter-spacing: 40px; cursor: text;
+  }
+  .code-boxes input::selection { background: transparent; }
+  .tile, .code-boxes .box {
+    height: 50px; display: grid; place-items: center; border-radius: 10px;
+    background: linear-gradient(180deg, #f8f5ef, #d9d2c4);
+    box-shadow: 0 3px 0 #8f887b, 0 6px 14px rgba(0, 0, 0, 0.45);
+    font-family: var(--font-chunky); font-size: 28px; line-height: 1; color: var(--color-ink);
+    transition: box-shadow 0.15s, transform 0.15s;
+  }
+  .tile { width: 46px; }
+  @variant tiny { .tile, .code-boxes .box { height: 44px; font-size: 24px; } }
+  .code-boxes .box.filled:last-child { animation: box-pop 0.2s ease-out; }
+  .code-boxes .box.active { box-shadow: 0 3px 0 #8f887b, 0 0 0 3px var(--color-gore), 0 0 22px rgba(227, 48, 42, 0.55); }
+  .code-boxes .box:empty:not(.active)::after { content: ''; width: 14px; height: 3px; border-radius: 2px; background: rgba(11, 11, 13, 0.2); }
+  .code-boxes .box.active:empty::after { content: ''; width: 3px; height: 24px; border-radius: 2px; background: var(--color-gore); animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  @keyframes box-pop { 50% { transform: scale(1.08); } }
+
+  /* ---------- cue cards ---------- */
+  .cue {
+    position: relative; border-radius: 4px;
+    background: radial-gradient(ellipse at 80% 10%, rgba(255, 255, 255, 0.5), transparent 60%), linear-gradient(175deg, #f6f2ea, #dcd4c4);
+    box-shadow: 0 1px 0 #fff inset, 0 18px 34px rgba(0, 0, 0, 0.65), 0 2px 4px rgba(0, 0, 0, 0.4);
+  }
+  .doodle { width: 100%; height: auto; overflow: visible; }
+  .doodle path { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .doodle .ink-line { stroke: var(--color-ink); }
+  .doodle .sab-line { stroke: var(--color-gore); }
+  .say {
+    position: absolute; padding: 5px 12px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--color-ink); rotate: -5deg;
+    font-family: var(--font-chunky); text-transform: uppercase; color: var(--color-ink); white-space: nowrap;
+  }
+  .say::after { content: ''; position: absolute; left: 16px; bottom: -10px; width: 12px; height: 12px; background: #fff; border: solid var(--color-ink); border-width: 0 2px 2px 0; rotate: 35deg; skew: -20deg; }
+
+  /* ---------- the sticky note ---------- */
+  .note {
+    position: relative;
+    background: linear-gradient(160deg, #fbe48c, #f1cc55 65%, #e2b63e);
+    box-shadow: 0 18px 28px rgba(0, 0, 0, 0.6), 0 2px 0 rgba(0, 0, 0, 0.25), inset 0 -12px 20px rgba(140, 90, 0, 0.14);
+    border-radius: 2px 2px 18px 2px;
+  }
+  .note { border-radius: 2px 2px 22px 2px; }
+  .note .smiley circle { fill: #f6cf43; stroke: var(--color-ink); stroke-width: 3; }
+  .note .smiley path { fill: none; stroke: var(--color-ink); stroke-width: 3.5; stroke-linecap: round; }
+  .home[data-intro] .note { animation: slap 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 0.9s both; }
+  @keyframes slap { from { opacity: 0; transform: scale(1.4) rotate(-8deg); } }
+
+  .home[data-intro] .rise { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0s); }
+  @keyframes rise { from { opacity: 0; translate: 0 14px; } }
+}

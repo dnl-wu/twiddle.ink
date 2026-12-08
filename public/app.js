@@ -2,7 +2,7 @@ import { Board, drawStrokes, strokeInk, BOARD, PALETTE } from './board.js';
 import { avatar, appIcon, bang, logo, wordmark, COLORS, EYES, MOUTHS, LOOKS, decodeLook, encodeLook } from './avatar.js';
 import { sfx, isMuted, setMuted } from './sfx.js';
 import { shareCard } from './card.js';
-import { splatter, speedLines, edgeLine } from './fx.js';
+import { splatter, speedLines, edgeLine, drips, ledText } from './fx.js';
 
 // ---------- identity ----------
 
@@ -270,6 +270,7 @@ function render() {
   syncToolbar();
   updateTyping();
   tickTimers();
+  paintCode();
 }
 
 // A window: macOS title bar (only the red light is on), then the body.
@@ -348,61 +349,95 @@ function elsewhereView() {
   </section></main>`;
 }
 
+let homeShown = false; // the set plays its intro (TV switching on, note slapped on) once
+
 function homeView() {
   const joining = !!roomCode;
-  const cap = (t, cls = '') => `<p class="cap ${cls}">${edgeLine(t)}</p>`;
-  const play = joining
-    ? `${cap('You’re invited')}
-       <p class="invite-code">Room <b>${esc(roomCode)}</b></p>
-       <button class="btn primary big" data-action="join">Join room ${esc(roomCode)}</button>
-       <button class="btn link" data-action="home">Start a new room instead</button>`
-    : `${cap('Play')}
-       <button class="btn primary big" data-action="create">Create a room</button>
-       <p class="or">or join a friend’s</p>
-       <form class="join-row" data-form="join">
-         <input id="code" class="field code-field" placeholder="Room code" maxlength="4" autocomplete="off" autocapitalize="characters">
-         <button class="btn">Join</button>
+  const intro = !homeShown;
+  homeShown = true;
+  const screen = joining
+    ? `<p class="font-edge text-sm uppercase tracking-[4px] text-bone/70 tiny:hidden">You’re invited to room</p>
+       <div class="flex gap-2">${[...roomCode].map((c) => `<span class="tile">${esc(c)}</span>`).join('')}</div>
+       <button class="btn-show mt-1 h-15 w-full text-[26px] phone:h-13 phone:text-[22px] tiny:h-11 tiny:text-xl" data-action="join">Join the game</button>
+       <button class="border-0 bg-transparent font-edge text-[15px] uppercase tracking-[2px] text-bone/60 underline-offset-4 hover:text-bone hover:underline tiny:text-[13px]" data-action="home">Start a new room instead</button>`
+    : `<button class="btn-show h-15 w-full text-[28px] short:h-14 short:text-[25px] phone:h-13 phone:text-[22px] tiny:h-12 tiny:text-xl" data-action="create">Create a room</button>
+       <p class="font-edge text-sm uppercase tracking-[3px] text-bone/55 tiny:text-xs">or join a friend’s</p>
+       <form class="join-row flex w-full gap-2.5" data-form="join">
+         <label class="code-boxes" aria-label="Room code, four letters">
+           <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+           ${'<span class="box"></span>'.repeat(4)}
+         </label>
+         <button class="btn-show dark h-[50px] px-5 text-xl tiny:h-11">Join</button>
        </form>`;
+  // A cue card: paper, taped down at its own angle.
+  const step = (n, long, short, art, tag, rot, lift, extra = '') => `
+      <article class="cue rise flex min-w-0 flex-col items-center gap-1.5 px-3 pb-3 pt-4 phone:gap-1 phone:px-1.5 phone:pb-2 phone:pt-3" style="--d:${0.35 + n * 0.08}s;rotate:${rot}deg;translate:0 ${lift}px">
+        <span class="tape small"></span>
+        <p class="flex items-baseline gap-1.5 self-start font-chunky text-[17px] uppercase leading-none text-ink phone:text-[13px]">
+          <span class="font-marquee text-[22px] normal-case text-gore phone:text-base">${n}.</span><span class="phone:hidden">${long}</span><span class="hidden phone:inline">${short}</span>
+        </p>
+        <div class="relative w-full max-w-[100px] short:max-w-[82px] phone:max-w-[76px] tiny:max-w-[50px]">${art}${extra}</div>
+        <p class="text-center font-edge text-base uppercase leading-none tracking-wide phone:text-[11px]">${tag}</p>
+      </article>`;
   return `${topbar()}
-  <main class="comic">
-    <section class="page">
-      <div class="panel p-title">
-        ${speedLines('title-lines')}${splatter(4, 'title-splat')}
-        ${cap('Hosted by Plue')}${cap('Preview', 'right')}
-        <h1 class="title">${wordmark()}</h1>
-        <p class="tagline">A drawing game for two pairs.</p>
+  <div class="set-stage" aria-hidden="true">${splatter(11, 'stage-splat s1')}${splatter(29, 'stage-splat s2')}</div>
+  <main class="home flex min-h-[calc(100dvh-52px)] flex-col items-center justify-center gap-7 px-4 py-5 short:gap-4 short:py-3 phone:justify-start phone:gap-4 phone:px-3 phone:py-4 tiny:gap-2.5 tiny:px-2.5 tiny:py-2"${intro ? ' data-intro' : ''}>
+
+    <header class="rise relative flex flex-col items-center" style="--d:0s">
+      <p class="flex items-center gap-3 font-edge text-sm uppercase tracking-[5px] text-bone/55 phone:text-[11px] tiny:hidden"><span class="h-px w-10 bg-gore/70"></span>Tonight’s game<span class="h-px w-10 bg-gore/70"></span></p>
+      <div class="relative">
+        <h1 class="w-[clamp(300px,52vw,640px)] short:w-[min(52vw,540px)] phone:w-[min(86vw,420px)] tiny:w-[min(80vw,330px)]">${ledText('TWIDDLE|.INK', { cls: 'led-title', flick: 4, label: 'twiddle.ink' })}</h1>
+        ${drips(5, 'title-drips')}
       </div>
-      <div class="panel p-step">
-        ${cap('1. <span class="l">Draw the word.</span><span class="s">Draw.</span>')}
-        ${doodle(false)}
-        <p class="word-tag">The word: <b>love</b></p>
-      </div>
-      <div class="panel p-step">
-        ${cap('2. <span class="l">They *twist* it.</span><span class="s">*Twist.*</span>')}
-        ${doodle(true)}
-        <p class="word-tag sab">+ a stem, + a leaf</p>
-      </div>
-      <div class="panel p-step">
-        ${cap('3. <span class="l">Your partner guesses it.</span><span class="s">Guess.</span>')}
-        ${doodle(true, true)}
-        <p class="bubble-say">An apple?</p>
-        <p class="word-tag gore">It was love.</p>
-      </div>
-      <div class="panel p-you">
-        ${cap('Who’s playing?')}
-        <div class="profile">
-          <button class="avatar-btn" data-action="look" title="Change your face" aria-label="Change your face">${avatar(myLook, 64)}</button>
-          <input id="name" class="field" placeholder="Your name" maxlength="14" value="${esc(myName)}" autocomplete="nickname">
+      <p class="relative z-[2] mt-3 w-[clamp(150px,22vw,250px)] short:mt-2 short:w-[200px] phone:mt-2 phone:w-[170px] tiny:mt-1 tiny:w-[140px]">${ledText('WITH |PLUE', { cls: 'led-byline', flick: 6, label: 'with Plue' })}</p>
+    </header>
+
+    <div class="flex w-full max-w-[980px] items-center phone:flex-col phone:items-stretch phone:gap-3">
+      <section class="index-card rise relative z-10 -mr-8 flex w-[40%] shrink-0 flex-col gap-4 px-7 pb-7 pt-[66px] rotate-[-3deg] phone:mr-0 phone:w-auto phone:rotate-[-1.2deg] phone:gap-2 phone:px-4 phone:pb-3.5 phone:pt-[58px] tiny:pb-2.5 tiny:pt-[50px]" style="--d:0.12s">
+        <span class="tape"></span>${splatter(17, 'card-blood')}
+        <p class="absolute left-7 top-[16px] font-chunky text-[22px] uppercase tracking-[2px] text-ink phone:left-4 phone:top-3.5 phone:text-lg">Contestant</p>
+        <p class="absolute right-6 top-[21px] font-edge text-sm uppercase tracking-[2px] text-gore phone:right-4 phone:top-[18px]">No. 1</p>
+        <div class="profile flex items-center gap-4">
+          <button class="avatar-btn" data-action="look" title="Change your face" aria-label="Change your face">${avatar(myLook, 72)}</button>
+          <label class="flex min-w-0 flex-1 flex-col">
+            <span class="font-edge text-xs uppercase tracking-[3px] text-ink/50">Name</span>
+            <input id="name" class="h-11 w-full border-0 border-b-2 border-dashed border-ink/40 bg-transparent px-0.5 font-chunky text-[26px] text-ink outline-none placeholder:text-ink/25 focus:border-gore phone:text-[22px]" placeholder="Your name" maxlength="14" value="${esc(myName)}" autocomplete="nickname">
+          </label>
         </div>
-        <p class="hint">Tap your face to change it.</p>
-      </div>
-      <div class="panel p-play">${play}</div>
-      <div class="panel p-rule">
-        <span class="sticker">NEW!</span>
-        <p>${edgeLine('Rule 4: once they draw on it, *nothing can be erased.*')}</p>
-        <button class="btn link" data-action="howto">How to play</button>
-      </div>
-    </section>
+        <p class="font-edge text-sm uppercase tracking-[2px] text-ink/45 phone:hidden">Tap your face to change it.</p>
+      </section>
+
+      <section class="tv rise min-w-0 flex-1 rotate-[0.6deg] phone:rotate-0 phone:rounded-3xl phone:p-2.5" style="--d:0.2s">
+        <div class="flex h-full gap-4">
+          <div class="tv-screen min-h-[272px] flex-1 short:min-h-[236px] phone:min-h-0">
+            <div class="tv-on relative grid h-full place-items-center py-10 pl-14 pr-8 short:py-8 phone:px-4 phone:pb-5 phone:pt-10 tiny:pb-3 tiny:pt-7">
+              <div class="tv-burst"></div>
+              <span class="onair">On air</span>
+              <div class="relative z-[3] flex w-full max-w-[360px] flex-col items-center gap-3 tiny:gap-2">${screen}</div>
+            </div>
+          </div>
+          <div class="flex w-[60px] flex-col items-center gap-4 py-3 phone:hidden">
+            <span class="knob" style="--r:-40deg"></span>
+            <span class="knob" style="--r:65deg"></span>
+            <span class="grille w-10 flex-1"></span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid w-full max-w-[960px] grid-cols-4 items-start gap-4 short:gap-3 phone:grid-cols-3 phone:gap-2">
+      ${step(1, 'Draw the word', 'Draw', doodle(false), '<span class="text-ink/50">The word:</span> <span class="text-ink">love</span>', -2.5, 6)}
+      ${step(2, 'They <span class="text-gore">twist</span> it', '<span class="text-gore">Twist</span>', doodle(true), '<span class="text-gore">+ a stem, + a leaf</span>', 1.8, -4)}
+      ${step(3, 'Partner guesses', 'Guess', doodle(true, true), '<span class="text-gore">It was love.</span>', -1, 8,
+        '<span class="say -right-4 -top-1 text-[14px] phone:-right-2 phone:-top-2 phone:px-1.5 phone:py-0.5 phone:text-[10px]">An apple?</span>')}
+      <aside class="note -ml-3 flex flex-col justify-between gap-2 self-stretch px-5 pb-3 pt-4 rotate-[3.5deg] phone:col-span-3 phone:ml-0 phone:rotate-[1deg] phone:flex-row phone:items-center phone:px-4 phone:py-2 tiny:py-1.5">
+        <p class="font-edge text-[19px] uppercase leading-[1.05] text-ink phone:text-[15px]">Rule 4: once they draw on it, <span class="text-gore">nothing can be erased.</span></p>
+        <div class="flex items-end justify-between gap-2 phone:flex-col phone:items-center">
+          <button class="whitespace-nowrap border-0 bg-transparent p-0 font-edge text-[15px] uppercase tracking-[1px] text-ink/70 underline underline-offset-4 hover:text-ink phone:text-[13px]" data-action="howto">How to play</button>
+          <svg class="smiley h-14 w-14 shrink-0 phone:hidden" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26"/><path d="M20 24v5"/><path d="M35 26c3-4 7-4 9 0"/><path d="M18 37c7 9 19 9 25 0"/></svg>
+        </div>
+      </aside>
+    </div>
   </main>`;
 }
 
@@ -1192,10 +1227,35 @@ document.addEventListener('submit', (e) => {
   }
 });
 
+// The room code is one real input laid over four boxes, so paste, backspace and
+// phone keyboards behave normally; the boxes just show what's typed.
+function paintCode() {
+  const input = document.getElementById('code');
+  if (!input) return;
+  const v = input.value;
+  const focused = document.activeElement === input;
+  input.closest('.code-boxes').querySelectorAll('.box').forEach((b, i) => {
+    b.textContent = v[i] || '';
+    b.classList.toggle('filled', !!v[i]);
+    b.classList.toggle('active', focused && i === Math.min(v.length, 3));
+  });
+}
+document.addEventListener('focusin', (e) => e.target.id === 'code' && paintCode());
+document.addEventListener('focusout', (e) => e.target.id === 'code' && paintCode());
+document.addEventListener('selectionchange', () => {
+  const c = document.getElementById('code');
+  if (c && document.activeElement === c && c.selectionStart !== c.value.length) c.setSelectionRange(c.value.length, c.value.length);
+});
+
 let typingTimer = null;
 document.addEventListener('input', (e) => {
   if (e.target.id === 'name') myName = e.target.value;
-  if (e.target.id === 'code') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '');
+  if (e.target.id === 'code') {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    paintCode();
+    // The fourth letter joins, as long as there's a name to join with.
+    if (e.target.value.length === 4 && myName.trim()) e.target.form.requestSubmit();
+  }
   if (e.target.id === 'guess') {
     guessDraft = e.target.value;
     updateTyping();

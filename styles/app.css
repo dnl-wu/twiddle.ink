@@ -1,0 +1,23 @@
+/* twiddle.ink styles. Built by Tailwind into public/styles.css (npm run build).
+   legacy.css is the hand-written stylesheet from before Tailwind. It sits in its
+   own layer below the utilities, so a Tailwind class always wins over it, and
+   screens move over to Tailwind one at a time. */
+@layer theme, base, legacy, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "./legacy.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../public";
+
+@theme {
+  /* The show: black stage, bone-white paper, blood. */
+  --color-ink: #0b0b0d;
+  --color-bone: #f2ede4;
+  --color-bone-dim: #d9d2c4;
+  --color-gore: #e3302a;
+  --color-blood: #8f0f12;
+  --font-marquee: "Leckerli One", cursive;
+  --font-chunky: "Lilita One", system-ui, sans-serif;
+  --font-edge: "Squada One", system-ui, sans-serif;
+}
+
+@import "./set.css";

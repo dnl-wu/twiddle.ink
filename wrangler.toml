@@ -3,6 +3,10 @@ name = "twiddle-ink"
 main = "worker.js"
 compatibility_date = "2025-09-01"
 
+# Build the CSS (Tailwind) before every deploy and `wrangler dev`.
+[build]
+command = "npm run build"
+
 # The page, scripts and styles. Anything that isn't a file here (/ws, /r/CODE,
 # /healthz) goes to worker.js.
 [assets]
