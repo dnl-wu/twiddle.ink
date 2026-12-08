@@ -291,7 +291,7 @@ function topbar() {
     ? `<div class="scores"><span class="team-A"><span class="tname">${TEAM.A}</span> ${S.scores.A}</span><span class="dash">–</span><span class="team-B">${S.scores.B} <span class="tname">${TEAM.B}</span></span></div>`
     : '';
   return `<header class="menubar">
-    <button class="brand" data-action="home" title="Leave">${logo(24)}${wordmark()}</button>
+    <button class="brand" data-action="home" title="Leave">${logo(30)}${wordmark()}</button>
     ${scores}
     <div class="menu-right">
       ${S && S.phase === 'lobby' ? `<span class="chip">${esc(S.code)}</span>` : ''}
@@ -320,7 +320,6 @@ function homeView() {
   const date = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
   const body = `
     ${speedLines('hero-lines')}${splatter(4, 'hero-splat')}
-    ${logo(80)}
     <h1 class="title">${wordmark()}</h1>
     <p class="subtitle">A drawing game for two pairs.</p>
     ${steps(['Draw the word.', 'They *twist* it.', 'Your partner names it.'])}
@@ -339,7 +338,8 @@ function homeView() {
            </form>`
     }
     <button class="btn link" data-action="howto">How to play</button>`;
-  return `<main class="splash">
+  return `${topbar()}
+  <main class="splash">
     ${win('twiddle.ink', body, { cls: 'hero' })}
     ${notif('Rule 4', 'Once they draw on it, nothing can be erased.', 'NEW!')}
     <p class="edition">${date} · Hosted by Plue · Preview</p>
@@ -458,7 +458,7 @@ function revealNotif() {
   return `<div class="reveal-pop">${
     set.correct
       ? notif('It holds', `${w} stays in the world. +${S.winPoints} to ${TEAM[set.def]}.`, 'HELD!', 'held')
-      : notif('Removed', `${w} has been removed. Only you four remember.`, 'GONE!', 'lost')
+      : notif('Not it', looksLike(set.word, false), 'NOPE!', 'lost')
   }</div>`;
 }
 
@@ -518,7 +518,7 @@ function headline() {
       break;
     case 'reveal':
       return `<div class="headline reveal">
-        <span class="eyebrow ${set.correct ? '' : 'gore'}">${set.correct ? 'It holds' : 'Removed from the world'}</span>
+        <span class="eyebrow ${set.correct ? '' : 'taunt'}">${set.correct ? 'It holds' : looksLike(set.word)}</span>
         <div class="tiles-wrap">${set.correct ? '' : splatter(set.n * 31 + 7, 'behind')}${tiles(set.word, set.correct ? 'held' : 'lost')}</div>
         <p class="sub">${n('guesser')} said <b>${set.guess ? `“${esc(set.guess)}”` : 'nothing'}</b></p>
       </div>`;
@@ -528,6 +528,17 @@ function headline() {
     <h1 class="${big ? 'word' : ''}">${head}</h1>
     ${sub ? `<p class="sub">${sub}</p>` : ''}
   </div>`;
+}
+
+// The taunt for a missed word: "Don't you know what a bone looks like?"
+const NO_ARTICLE = new Set(['ice cream', 'bread', 'cheese', 'popcorn', 'coffee', 'fire', 'lightning']);
+const PLURAL = new Set(['glasses', 'scissors']);
+const THE = new Set(['sun', 'moon']);
+function looksLike(word, mark = true) {
+  const w = word.toLowerCase();
+  const art = PLURAL.has(w) || NO_ARTICLE.has(w) ? '' : THE.has(w) ? 'the ' : /^[aeiou]/.test(w) ? 'an ' : 'a ';
+  const shown = mark ? `<em>${esc(w)}</em>` : esc(w);
+  return `Don’t you know what ${art}${shown} ${PLURAL.has(w) ? 'look' : 'looks'} like?`;
 }
 
 function timerBox() {
@@ -700,8 +711,8 @@ function endView() {
     .join('');
   const removed = S.removed.length
     ? win(
-        'World state',
-        `<h3>Removed from the world</h3><p class="removed-list">${S.removed.map((r) => `<s>${esc(cap(r.word))}</s>`).join(' · ')}</p><p class="muted">Only you four remember.</p>`,
+        'Missed',
+        `<h3>Don’t you know what these look like?</h3><p class="removed-list">${S.removed.map((r) => `<s>${esc(cap(r.word))}</s>`).join(' · ')}</p>`,
         { cls: 'removed' },
       )
     : '';
@@ -769,7 +780,7 @@ function howtoView() {
           'The <b class="r-saboteur">Saboteur</b> adds lines for 20 seconds, until their ink runs out. Same pens, same colours. No eraser.',
           'The <b class="r-guesser">Guesser</b> sees the finished board and gets one guess.',
         ])}
-        <p>Right, and the artist's pair scores ${S?.winPoints ?? 3} points. Wrong, and the word is removed from the world. Only you four will remember it.</p>
+        <p>Right, and the artist's pair scores ${S?.winPoints ?? 3} points. Wrong, and nobody scores. Plue will ask if you even know what it looks like.</p>
         <h3>Example</h3>
         <p>The word is <b>shark</b>: a fin above water. The saboteur adds a hull, a mast and two passengers. The guesser says <b>boat</b>.</p>
         <h3>Tips</h3>
@@ -1212,7 +1223,7 @@ function saveBoard(n) {
 
 function shareResults() {
   const grid = S.history.map((s) => (s.correct ? '🟩' : '🟥')).join('');
-  const removed = S.removed.length ? `\nRemoved: ${S.removed.map((r) => r.word).join(', ')}` : '';
+  const removed = S.removed.length ? `\nMissed: ${S.removed.map((r) => r.word).join(', ')}` : '';
   const text = `twiddle.ink\n${TEAM.A} ${S.scores.A} – ${S.scores.B} ${TEAM.B}\n${grid}${removed}\n${location.origin}`;
   if (navigator.share) navigator.share({ text }).catch(() => {});
   else navigator.clipboard?.writeText(text).then(() => toast('Results copied.'));

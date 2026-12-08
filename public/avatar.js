@@ -129,11 +129,14 @@ function spiral(cx, cy, r, turns = 2.6, flip = false) {
 const EYE = (cx) =>
   `<circle cx="${cx}" cy="125" r="46" fill="#fff"/><path d="${spiral(cx, 125, 38, 3)}" fill="none" stroke="#0b0b0d" stroke-width="6.5" stroke-linecap="round"/>`;
 
+// The app icon (favicon): the figure on a paper tile, so it reads in dark tab bars too.
 export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="115" fill="#efece6"/><g transform="translate(256 262) scale(0.84) translate(-256 -256)"><path d="${T_BODY}" fill="#0b0b0d"/>${EYE(207)}${EYE(305)}</g></svg>`;
+// The mark itself: just the black figure, no background. It lives on the white menu bar.
+const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="${T_BODY}" fill="#0b0b0d"/>${EYE(207)}${EYE(305)}</svg>`;
 
-/** The twiddle.ink mark. */
+/** The twiddle.ink mark: the black figure, no background. */
 export function logo(size = 32) {
-  return `<span class="logo" style="--s:${size}px" aria-hidden="true">${LOGO_SVG}</span>`;
+  return `<span class="logo" style="--s:${size}px" aria-hidden="true">${MARK_SVG}</span>`;
 }
 
 /** The wordmark: twiddle in full weight, .ink quieter. */

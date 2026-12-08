@@ -9,7 +9,7 @@ Each set has four roles:
 - **Saboteur** (attacking pair): adds lines for 20 seconds. They use the same pens (12 quick colours, a colour wheel, 3 widths), have a fixed amount of ink, and cannot erase.
 - **Guesser** (defending pair): never sees the original. Gets one guess.
 
-A correct guess wins the set: 3 points to the defending pair. A wrong one removes the item from the world.
+A correct guess wins the set: 3 points to the defending pair. A wrong one scores nothing, and Plue asks: “Don’t you know what a bone looks like?”
 
 There are four sets, so everyone plays every role once. A tie goes to extra sets, played in pairs, up to eight sets in all.
 
@@ -51,7 +51,7 @@ Open four tabs or devices. One player creates a room and shares the link (`/r/CO
 
 ## Look
 
-The brand is twiddle.ink: a black T with legs and white spiral eyes, on a paper tile (`logo()` in `avatar.js`, also `icon.svg`), and the wordmark in the system font.
+The brand is twiddle.ink: a black T with legs and white spiral eyes, with no background, on a white menu bar (`logo()` in `avatar.js`), and the wordmark in the system font. The favicon (`icon.svg`) keeps a paper tile so it shows in dark tab bars.
 
 The game screen is one flat stage:
 - a phase tracker (Pick, Draw, Sabotage, Guess, Reveal);
@@ -69,7 +69,7 @@ The rest of the look is dark macOS, with the horror kept as a signature:
 - **System layer (most of the interface).** Glass windows, simple vector face avatars, the system font, sentence case, a menu bar, notifications, an iMessage-style bubble for Plue, and tapback reactions.
 - **Signature layer.**
   - Only the red traffic light is ever lit.
-  - Only the "Removed from the world" window bleeds red.
-  - Pixel art appears only as accents: Plue's TV app icon, the "!" alert icon, and small rotated stickers (NEW!, GONE!, GG!).
+  - Only the window of missed words bleeds red.
+  - Pixel art appears only as accents: Plue's TV app icon, the "!" alert icon, and small rotated stickers (NEW!, NOPE!, GG!).
 
 Pixel lettering is never used for body text.

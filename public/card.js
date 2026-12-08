@@ -115,7 +115,7 @@ export async function boardCard(set, names) {
   g.lineJoin = 'round';
   g.lineWidth = 12;
   g.strokeStyle = '#121216';
-  const label = set.correct ? 'HELD!' : 'GONE!';
+  const label = set.correct ? 'HELD!' : 'NOPE!';
   g.strokeText(label, 0, 0);
   g.fillStyle = '#eef1f8';
   g.fillText(label, 0, 0);
