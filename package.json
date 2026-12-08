@@ -1,0 +1,18 @@
+{
+  "name": "twiddle-ink",
+  "version": "0.1.0",
+  "private": true,
+  "description": "twiddle.ink: a 2v2 drawing game. Draw it. They twist it. Your partner names it.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
